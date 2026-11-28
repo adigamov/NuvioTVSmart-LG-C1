@@ -1,3 +1,89 @@
+# Nuvio TV — LG C1 fork
+
+An unofficial fork of [NuvioMedia/NuvioTVSmart](https://github.com/NuvioMedia/NuvioTVSmart), tuned
+for the **LG OLED C1** (webOS 6, Chromium 79). It's based on the Nuvio **1.4.9** release, and all
+changes are on the `lg-c1-tweaks` branch. Other LG webOS 6 TVs will probably benefit too, but only
+the C1 has been tested. Samsung/Tizen is not a target of this fork.
+
+This fork is not affiliated with or supported by Nuvio. Report problems with these changes here,
+not upstream.
+
+## What this fork changes
+
+### Playback and subtitles
+
+- **Image-based subtitles (PGS / VobSub) work on webOS 6.** The bundled `libbitsub` decoder used
+  WebAssembly features that Chromium 79 lacks (reference types, multi-value returns, SIMD), and it
+  was loaded with `fetch()` from `file://`, which webOS blocks. The decoder is rebuilt from
+  libbitsub 1.12.1 without those features and embedded in the app bundle
+  (`vendor/libbitsub-compat/`).
+- **Built-in MP4 subtitles (tx3g / mov_text) work on webOS.** The webOS service only read subtitles
+  from MKV files. It now falls back to an MP4 timed-text reader, and those subtitles are drawn by
+  the app because the TV's own renderer doesn't draw them. The file index and subtitle lines are
+  cached, requests back off when a proxy returns HTTP 429, and a temporary network error no longer
+  marks the track as "not fully supported".
+- **Auto Sync works with MP4 subtitles.** Auto Sync can use an MP4's built-in subtitles as its
+  reference, and the empty gap entries between lines are left out so they no longer skew the match.
+- **Better startup subtitle choice.** Image-based built-in tracks rank below English (or your
+  preferred language) text subtitles from addons, so a track the TV can't draw isn't picked
+  automatically. You can still select it by hand.
+
+### Navigation and resume
+
+- **Resume after switching inputs or apps.** If you come back while Nuvio is still running, you
+  return to the page you were on, or to the video at your position. If the stream link has expired,
+  Nuvio fetches a fresh one from your addons. If that fails, it opens the source list with your
+  last stream highlighted. If webOS closed Nuvio in the background, it opens on Home as normal.
+- **Back from a movie's source list goes to its details page,** including movies opened from
+  Continue Watching. Upstream went straight Home, so the details page was unreachable that way.
+- **The source list highlights your last-used stream.** Pressing Back from the player highlights
+  the stream that was actually playing.
+
+### Look and feel
+
+- **Redesigned source list.** The episode or movie info (logo, episode code and title, air date,
+  runtime, ratings and summary) sits on the left over the backdrop. A compact column of sources is
+  on the right, each row showing the stream name next to its description.
+- **Smaller details page.** Content is drawn at 70%, so more fits on a 1080p UI canvas. The
+  backdrop stays full-screen.
+- **Smooth scrolling.** Moving between posters and episodes glides instead of snapping. On this TV,
+  Nuvio's low-performance mode had turned scrolling animation off.
+
+### Other
+
+- **No startup update prompt.** Updating through the official installer would replace this build.
+  Settings → About → Check for updates still works.
+
+## Things that are LG C1 limitations, not bugs
+
+- **Dolby Vision needs an MP4 file.** The C1's web player shows Dolby Vision (profile 5/8) for MP4
+  files only. MKV files play the HDR10 layer.
+- **TrueHD and DTS audio aren't supported by the TV's web player.** A file whose only audio is
+  TrueHD or DTS won't start. Files that also include DD/DD+ play fine. Prefer sources with DD+
+  audio.
+
+## Install
+
+See the [Releases](../../releases) page for the webOS `.ipk`. Install it in Developer Mode with the
+webOS CLI (`ares-install`) or a homebrew installer. Read the release notes first: they explain
+which service keys the build includes.
+
+To build it yourself:
+
+```bash
+git clone -b lg-c1-tweaks https://github.com/adigamov/NuvioTVSmart-LG-C1.git
+cd NuvioTVSmart-LG-C1
+npm install
+npm run package:webos   # uses local.properties if present, else local.example.properties
+```
+
+`scripts/gen-libbitsub-compat-wasm.mjs` regenerates the embedded decoder from
+`vendor/libbitsub-compat/libbitsub_bg.wasm`. More detail is in [FORK.md](FORK.md).
+
+---
+
+_The original Nuvio README follows._
+
 <div align="center">
 
   <img src="assets/brand/app_logo_wordmark.png" alt="Nuvio" width="300" />
