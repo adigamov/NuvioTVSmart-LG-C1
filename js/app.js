@@ -175,8 +175,13 @@ async function waitForInitialRoute(timeoutMs = UPDATE_ROUTE_WAIT_TIMEOUT_MS) {
   return Boolean(Router.getCurrent());
 }
 
+// lg-c1-tweaks: this build carries local changes, so never check for or
+// prompt about updates at startup. Settings > About > Check for updates
+// still works manually.
+const STARTUP_UPDATE_CHECK_DISABLED = true;
+
 async function checkForAppUpdateOnStartup() {
-  if (updateCheckStarted) {
+  if (STARTUP_UPDATE_CHECK_DISABLED || updateCheckStarted) {
     return;
   }
   updateCheckStarted = true;
@@ -457,10 +462,13 @@ async function enterWithLastProfile({ restoreWebOsRoute = false } = {}) {
       console.warn("Profile background sync failed", error);
     });
   });
-  const storedResumeRoute =
-    restoreWebOsRoute && typeof Router.consumeWebOsResumeRoute === "function"
-      ? Router.consumeWebOsResumeRoute()
-      : null;
+  // lg-c1-tweaks: a cold start (webOS closed the app in the background) always
+  // opens Home. Only a resident app resumes where it was (see recover()). The
+  // stored snapshot is still consumed so it cannot leak into a later launch.
+  if (restoreWebOsRoute && typeof Router.consumeWebOsResumeRoute === "function") {
+    Router.consumeWebOsResumeRoute();
+  }
+  const storedResumeRoute = null;
   // A launch with a title deep link opens that title from Home, not the screen left last time.
   const resumeRoute = hasPendingLaunchDeepLink() ? null : storedResumeRoute;
   const isHomeResumeRoute = resumeRoute?.route === "home";
@@ -470,7 +478,13 @@ async function enterWithLastProfile({ restoreWebOsRoute = false } = {}) {
   } else if (resumeRoute?.route && !isHomeResumeRoute) {
     // Keep Home under the restored screen so Back returns into the app.
     Router.seedWebOsResumeBackStack?.();
-    await Router.navigate(resumeRoute.route, resumeRoute.params || {}, {
+    // lg-c1-tweaks: a restored source list must not auto-play/auto-resume
+    // (that would launch a video by itself after switching inputs).
+    const restoredParams =
+      resumeRoute.route === "stream"
+        ? { ...(resumeRoute.params || {}), manualSelection: true }
+        : resumeRoute.params || {};
+    await Router.navigate(resumeRoute.route, restoredParams, {
       replaceHistory: true,
       skipStackPush: true
     });
@@ -546,6 +560,51 @@ function setupWebOsAppLifecycle() {
     }
   }
 
+  // lg-c1-tweaks: remember where playback was when the app goes to the
+  // background, so returning can resume the player at that point.
+  let webOsPlayerSnapshot = null;
+  const snapshotWebOsPlayer = ({ hiding = false } = {}) => {
+    if (Router.getCurrent() !== "player") {
+      webOsPlayerSnapshot = null;
+      return;
+    }
+    const video = document.querySelector("#player video") || document.querySelector("video");
+    if (!video) return;
+    const timeSeconds = Number(video.currentTime || 0);
+    const playingNow = !video.paused && !video.ended;
+    webOsPlayerSnapshot = {
+      timeSeconds: timeSeconds > 0 ? timeSeconds : webOsPlayerSnapshot?.timeSeconds || 0,
+      // webOS may pause the media just before the hide event arrives.
+      playing: playingNow || (hiding && Boolean(webOsPlayerSnapshot?.playing))
+    };
+    // Persist for a cold restart too (webOS may close the app in the
+    // background): reopen the player at this position.
+    if (
+      webOsPlayerSnapshot.timeSeconds > 0 &&
+      typeof Router.persistWebOsResumeRoute === "function"
+    ) {
+      Router.persistWebOsResumeRoute("player", {
+        ...(Router.currentParams || {}),
+        resumePositionMs: Math.round(webOsPlayerSnapshot.timeSeconds * 1000),
+        startFromBeginning: false,
+        fromLinkCache: true,
+        nvResumeRestore: true
+      });
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") snapshotWebOsPlayer({ hiding: true });
+  });
+  document.addEventListener("webkitvisibilitychange", () => {
+    if (document.webkitHidden === true) snapshotWebOsPlayer({ hiding: true });
+  });
+  // Keep a fresh position even if the hide event arrives after webOS paused.
+  if (typeof globalThis.setInterval === "function") {
+    globalThis.setInterval(() => {
+      if (document.visibilityState !== "hidden") snapshotWebOsPlayer();
+    }, 5000);
+  }
+
   // webOS keeps the app resident when it is backgrounded. Re-opening can fire
   // a launch event on the existing JS context instead of reloading the page.
   let recovering = false;
@@ -569,6 +628,37 @@ function setupWebOsAppLifecycle() {
       const shouldReturnHome = !Router.isWebOsResumeRouteRestorable(current);
       if (await openPendingLaunchDeepLink(Router, NON_BACKSTACK_ROUTES)) {
         // Relaunched with a title deep link: its detail screen, not the resumed route.
+      } else if (current === "player" && !titleLaunch) {
+        // lg-c1-tweaks: return to the player. If the media survived the
+        // background trip, keep it (and resume if it was playing); otherwise
+        // reopen the same stream at the position saved when the app was hidden.
+        const snapshot = webOsPlayerSnapshot;
+        webOsPlayerSnapshot = null;
+        const video = document.querySelector("#player video") || document.querySelector("video");
+        const healthy = Boolean(video && !video.error && video.readyState >= 2 && video.currentSrc);
+        if (healthy) {
+          if (snapshot?.playing && video.paused) {
+            video.play()?.catch?.(() => {});
+          }
+        } else {
+          const params = Router.currentParams || {};
+          const positionMs = Math.round(
+            Number(snapshot?.timeSeconds || video?.currentTime || 0) * 1000
+          );
+          await Router.navigate(
+            "player",
+            {
+              ...params,
+              ...(positionMs > 0 ? { resumePositionMs: positionMs } : {}),
+              startFromBeginning: false,
+              // A dead link is fetched again from the addons, then falls back
+              // to the source list (see playerScreenMethods-35).
+              fromLinkCache: true,
+              nvResumeRestore: true
+            },
+            { replaceHistory: true, skipStackPush: true }
+          );
+        }
       } else if (shouldReturnHome && !titleLaunch && !NON_BACKSTACK_ROUTES.has(current)) {
         await Router.navigate(
           "home",

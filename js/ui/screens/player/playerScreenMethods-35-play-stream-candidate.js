@@ -27,7 +27,8 @@ export function createPlayerScreenMethods35() {
     flattenStreamGroups,
     mergeStreamItems,
     PlayerSettingsStore,
-    addonRepository
+    addonRepository,
+    Router
   } = internals;
 
   return {
@@ -346,9 +347,29 @@ export function createPlayerScreenMethods35() {
       this.updateLoadingVisibility?.();
       this.refreshLoadingOverlayPresentation?.();
       const showError = () => {
-        if (this.isActiveMountToken(mountToken)) {
-          this.showStartupError(message, errorOptions);
+        if (!this.isActiveMountToken(mountToken)) {
+          return;
         }
+        // lg-c1-tweaks: a resumed playback (returning to the app) whose link
+        // could not be refreshed goes to the source list with the last-used
+        // stream highlighted, keeping the resume position.
+        const streamParams = this.params?.streamRouteParams;
+        if (this.params?.nvResumeRestore && streamParams && Router && typeof Router.navigate === "function") {
+          const positionSeconds = Number(this.pendingPlaybackRestore?.timeSeconds || this.getPlaybackCurrentSeconds?.() || 0);
+          const positionMs = Math.round(Math.max(positionSeconds * 1000, Number(this.params?.resumePositionMs || 0)));
+          void Router.navigate(
+            "stream",
+            {
+              ...streamParams,
+              manualSelection: true,
+              preferredStreamId: this.params?.preferredStreamId || streamParams.preferredStreamId || null,
+              ...(positionMs > 0 ? { resumePositionMs: positionMs, startFromBeginning: false } : {})
+            },
+            { replaceHistory: true, skipStackPush: true }
+          );
+          return;
+        }
+        this.showStartupError(message, errorOptions);
       };
       void (async () => {
         try {

@@ -248,7 +248,9 @@ export function createStreamScreenMethods02() {
       this.streamBackNavigationInProgress = true;
       const itemType = normalizeType(this.params?.itemType);
       const isSeries = itemType === "series" || itemType === "tv";
-      if (this.params?.continueWatchingBackHome && !isSeries) {
+      // lg-c1-tweaks: movies opened from Continue Watching go Back to their
+      // Detail page too (Detail's own Back then returns Home).
+      if (false && this.params?.continueWatchingBackHome && !isSeries) {
         // Android returns movies opened from Continue Watching straight Home;
         // only episodic content reconstructs a Detail route on Back.
         if (Router.popToExistingRoute?.("home", {})) {

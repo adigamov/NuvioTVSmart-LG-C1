@@ -9,8 +9,40 @@ var requestLocalHttp = serverHost.requestLocalHttp;
 var SUPABASE_PROXY_PATH = require("./supabaseProxy").SUPABASE_PROXY_PATH;
 var bitmapSubtitles = require("./bitmapSubtitles");
 var getBitmapSubtitleWindow = bitmapSubtitles.getBitmapSubtitleWindow;
-var getEmbeddedTextSubtitleWindow = bitmapSubtitles.getEmbeddedTextSubtitleWindow;
-var getEmbeddedTextSubtitleTimeline = bitmapSubtitles.getEmbeddedTextSubtitleTimeline;
+// lg-c1-tweaks: the Matroska reader cannot open MP4 files. When it reports
+// INVALID_MATROSKA, read MPEG-4 timed text (tx3g/mov_text) instead, using the
+// same reader the Tizen runtime ships.
+var tx3gSubtitleParser = require("./tx3gSubtitleParser");
+function isNotMatroskaError(error) {
+  var code = String((error && error.code) || "");
+  return code === "INVALID_MATROSKA" || /matroska/i.test(String((error && error.message) || ""));
+}
+function tx3gTrackNumber(options) {
+  var number = Math.trunc(Number(options && options.trackNumber));
+  if (number > 0) return number;
+  var ordinal = Math.trunc(Number(options && options.trackOrdinal));
+  return ordinal >= 0 ? ordinal + 1 : 0;
+}
+var getEmbeddedTextSubtitleWindow = function (options) {
+  return bitmapSubtitles.getEmbeddedTextSubtitleWindow(options).catch(function (error) {
+    if (!isNotMatroskaError(error)) throw error;
+    return tx3gSubtitleParser.extractTx3gWindow({
+      url: options && options.url,
+      trackNumber: tx3gTrackNumber(options),
+      startSeconds: options && options.startSeconds,
+      endSeconds: options && options.endSeconds
+    });
+  });
+};
+var getEmbeddedTextSubtitleTimeline = function (options) {
+  return bitmapSubtitles.getEmbeddedTextSubtitleTimeline(options).catch(function (error) {
+    if (!isNotMatroskaError(error)) throw error;
+    return tx3gSubtitleParser.extractTx3gTimeline({
+      url: options && options.url,
+      trackNumber: tx3gTrackNumber(options)
+    });
+  });
+};
 var prepareBitmapSubtitleSource = bitmapSubtitles.prepareBitmapSubtitleSource;
 
 var RUNTIME_PATH = path.resolve(__dirname, "..", "runtime", "media-http.cjs");

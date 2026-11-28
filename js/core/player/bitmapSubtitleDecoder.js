@@ -73,6 +73,41 @@ export function supportsBitmapSubtitleDecoding() {
   }
 }
 
+// lg-c1-tweaks: webOS 6 (Chromium 79) cannot fetch() file:// app assets and
+// cannot run the stock libbitsub wasm (reference-types/multivalue/simd128).
+// On webOS use a compat rebuild whose wasm is embedded in the bundle.
+function isWebOsRuntime() {
+  const ua = String(globalThis.navigator?.userAgent || "");
+  return Boolean(globalThis.webOS || globalThis.PalmSystem || /Web0S|webOS/i.test(ua));
+}
+
+function base64ToBytes(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+async function loadModuleAndWasm() {
+  if (isWebOsRuntime()) {
+    const [module, { LIBBITSUB_COMPAT_WASM_BASE64 }] = await Promise.all([
+      import("../../../vendor/libbitsub-compat/libbitsub.js"),
+      import("../../../vendor/libbitsub-compat/wasmBytes.js")
+    ]);
+    return { module, wasmBytes: base64ToBytes(LIBBITSUB_COMPAT_WASM_BASE64) };
+  }
+  const [module, wasmResponse] = await Promise.all([
+    import("libbitsub/pkg"),
+    fetch("assets/libs/libbitsub_bg.wasm")
+  ]);
+  if (!wasmResponse.ok) {
+    throw new Error(`Bitmap subtitle decoder failed to load (${wasmResponse.status})`);
+  }
+  return { module, wasmBytes: await wasmResponse.arrayBuffer() };
+}
+
 async function loadDecoderModule() {
   if (!supportsBitmapSubtitleDecoding()) {
     throw new Error("Bitmap subtitles are not supported by this TV browser");
@@ -80,14 +115,7 @@ async function loadDecoderModule() {
   if (!decoderModulePromise) {
     decoderModulePromise = (async () => {
       installUtf8CodecFallbacks();
-      const [module, wasmResponse] = await Promise.all([
-        import("libbitsub/pkg"),
-        fetch("assets/libs/libbitsub_bg.wasm")
-      ]);
-      if (!wasmResponse.ok) {
-        throw new Error(`Bitmap subtitle decoder failed to load (${wasmResponse.status})`);
-      }
-      const wasmBytes = await wasmResponse.arrayBuffer();
+      const { module, wasmBytes } = await loadModuleAndWasm();
       await module.default({ module_or_path: wasmBytes });
       module.init();
       return module;

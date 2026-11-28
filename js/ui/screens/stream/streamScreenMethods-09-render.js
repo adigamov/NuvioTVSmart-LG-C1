@@ -48,7 +48,28 @@ export function createStreamScreenMethods09() {
       }
       // Rebuilt markup means the memoised filtered-stream list may be stale.
       this._filteredStreamsCache = null;
-      const { isSeries, title, subtitle, episodeLabel, detailLine, resumeLabel } = this.getHeaderMeta();
+      const {
+        isSeries,
+        title,
+        subtitle,
+        episodeLabel,
+        detailLine,
+        resumeLabel,
+        summary,
+        releasedText,
+        ratingsHtml,
+        episodeRating,
+        fallbackImdbRating
+      } = this.getHeaderMeta();
+      const imdbChip = (label, value) =>
+        `<span class="detail-rating-item stream-route-imdb-chip"><img src="assets/icons/imdb_logo_2016.svg" alt="IMDb" /><span>${escapeHtml(value)}</span>${label ? `<span class="stream-route-rating-label">${escapeHtml(label)}</span>` : ""}</span>`;
+      const ratingsMarkup =
+        ratingsHtml || episodeRating || fallbackImdbRating
+          ? `<div class="stream-route-ratings">${episodeRating ? imdbChip(t("stream_episode_rating", {}, "Episode"), episodeRating) : ""}${
+              ratingsHtml || (fallbackImdbRating ? `<div class="detail-ratings-row">${imdbChip("", fallbackImdbRating)}</div>` : "")
+            }</div>`
+          : "";
+      const metaLine = isSeries ? [releasedText, detailLine].filter(Boolean).join(" • ") : detailLine;
       const backdrop = this.getBackdropUrl();
       const logo = this.params?.logo || "";
       const shellStableClass = this.hasRenderedStreamRouteShell ? " stable" : "";
@@ -133,9 +154,15 @@ export function createStreamScreenMethods09() {
               <section class="stream-route-left">
                 <div class="stream-route-left-inner">
                   ${logo ? `<img src="${logo}" class="stream-route-logo" alt="${escapeHtml(title)}" />` : `<h1 class="stream-route-title" dir="${contentTextDirection(title)}">${escapeHtml(title)}</h1>`}
-                  ${episodeLabel ? `<div class="stream-route-episode-code" dir="${contentTextDirection(episodeLabel)}">${escapeHtml(episodeLabel)}</div>` : ""}
-                  ${subtitle ? `<div class="stream-route-subtitle" dir="${contentTextDirection(subtitle)}">${escapeHtml(subtitle)}</div>` : ""}
-                  ${detailLine ? `<div class="stream-route-detail-line${isSeries ? "" : " is-info"}" dir="${contentTextDirection(detailLine)}">${escapeHtml(detailLine)}</div>` : !isSeries && subtitle ? `<div class="stream-route-detail-line" dir="${contentTextDirection(subtitle)}">${escapeHtml(subtitle)}</div>` : ""}
+                  ${
+                    isSeries && (episodeLabel || subtitle)
+                      ? `<div class="stream-route-episode-heading" dir="${contentTextDirection(subtitle || episodeLabel)}">${episodeLabel ? `<span class="stream-route-episode-code">${escapeHtml(episodeLabel)}</span>` : ""}${subtitle ? `<span class="stream-route-subtitle">${escapeHtml(subtitle)}</span>` : ""}</div>`
+                      : ""
+                  }
+                  ${metaLine ? `<div class="stream-route-detail-line${isSeries ? "" : " is-info"}" dir="${contentTextDirection(metaLine)}">${escapeHtml(metaLine)}</div>` : ""}
+                  ${!isSeries && subtitle ? `<div class="stream-route-detail-line" dir="${contentTextDirection(subtitle)}">${escapeHtml(subtitle)}</div>` : ""}
+                  ${ratingsMarkup}
+                  ${summary ? `<p class="stream-route-summary" dir="${contentTextDirection(summary)}">${escapeHtml(summary)}</p>` : ""}
                 </div>
               </section>
               <section class="stream-route-right">
@@ -154,7 +181,7 @@ export function createStreamScreenMethods09() {
             </div>`;
 
       const nextMarkup = `
-          <div class="stream-route-shell${shellStableClass}${hasPendingForAllSources ? " is-loading" : ""}">
+          <div class="stream-route-shell nv-split${shellStableClass}${hasPendingForAllSources ? " is-loading" : ""}">
             <div class="stream-route-backdrop"${backdrop ? ` style="background-image:url('${String(backdrop).replace(/'/g, "%27")}')"` : ""}></div>
             <div class="stream-route-backdrop-dim"></div>
             <div class="stream-route-left-gradient"></div>

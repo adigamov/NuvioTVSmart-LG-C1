@@ -252,9 +252,9 @@ export function createStreamScreenMethods08() {
                      data-card-action="play"
                      data-stream-id="${escapeHtml(stream.id)}"
                      data-stream-row="${index}">
+              <div class="stream-route-card-name" dir="${contentTextDirection(headline)}">${escapeHtml(headline)}</div>
               <div class="stream-route-card-copy">
                 ${topBadges || ""}
-                <div class="stream-route-card-heading" dir="${contentTextDirection(headline)}">${escapeHtml(headline)}</div>
                 ${partySource ? `<div class="stream-route-party-source" dir="auto">${escapeHtml(t("party_source", {}, "Party's source"))}</div>` : ""}
                 ${descriptionLines.map((line, lineIndex) => `<div class="stream-route-card-line${lineIndex > 0 ? " secondary" : ""}" dir="${contentTextDirection(line)}">${escapeHtml(line).replace(/([._-])(?=\S)/g, "$1<wbr>")}</div>`).join("")}
                 ${bottomBadges || ""}

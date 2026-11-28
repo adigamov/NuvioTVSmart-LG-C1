@@ -182,8 +182,63 @@ export function createStreamScreenMethods07() {
         ? Number.isFinite(runtimeMinutes) && runtimeMinutes > 0
           ? formatHeroRuntime(runtimeMinutes)
           : ""
-        : [localizedGenreText(this.params?.genres), String(this.params?.year || "").trim()].filter(Boolean).join(" • ");
-      return { isSeries, title, subtitle, episodeLabel, detailLine, resumeLabel };
+        : [
+            localizedGenreText(this.params?.genres),
+            String(this.params?.year || "").trim(),
+            Number.isFinite(runtimeMinutes) && runtimeMinutes > 0 ? formatHeroRuntime(runtimeMinutes) : ""
+          ]
+            .filter(Boolean)
+            .join(" • ");
+      // Episode summary + air date for the info column (lg-c1-tweaks).
+      let summary = "";
+      let releasedText = "";
+      if (isSeries) {
+        const episodes = Array.isArray(this.params?.episodes) ? this.params.episodes : [];
+        const videoId = String(this.params?.videoId || "");
+        const current =
+          episodes.find((entry) => videoId && String(entry?.id || "") === videoId) ||
+          episodes.find(
+            (entry) => Number(entry?.season) === Number(this.params?.season) && Number(entry?.episode) === Number(this.params?.episode)
+          ) ||
+          null;
+        summary = String(current?.overview || this.params?.episodeOverview || "").trim();
+        if (summary && /^episode\s*\d*$/i.test(summary)) summary = "";
+        const released = current?.released ? new Date(current.released) : null;
+        if (released && !Number.isNaN(released.getTime())) {
+          try {
+            releasedText = released.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+          } catch (_) {
+            releasedText = released.toISOString().slice(0, 10);
+          }
+        }
+      } else {
+        summary = String(this.params?.itemDescription || "").trim();
+      }
+      // Ratings: the detail page's MDBList row (app-generated markup) plus the
+      // episode's own IMDb rating when available, else the title's.
+      const ratingsHtml = typeof this.params?.ratingsHtml === "string" ? this.params.ratingsHtml : "";
+      const episodes = Array.isArray(this.params?.episodes) ? this.params.episodes : [];
+      const currentEpisode = isSeries
+        ? episodes.find((entry) => String(entry?.id || "") === String(this.params?.videoId || "")) || null
+        : null;
+      const episodeRatingValue = Number(currentEpisode?.imdbRating ?? this.params?.episodeImdbRating);
+      const titleRatingValue = Number(this.params?.itemImdbRating);
+      const episodeRating = isSeries && Number.isFinite(episodeRatingValue) && episodeRatingValue > 0 ? episodeRatingValue.toFixed(1) : "";
+      const fallbackImdbRating =
+        !ratingsHtml && !episodeRating && Number.isFinite(titleRatingValue) && titleRatingValue > 0 ? titleRatingValue.toFixed(1) : "";
+      return {
+        isSeries,
+        title,
+        subtitle,
+        episodeLabel,
+        detailLine,
+        resumeLabel,
+        summary,
+        releasedText,
+        ratingsHtml,
+        episodeRating,
+        fallbackImdbRating
+      };
     },
     async detectWebOsNativePlayerApp() {
       if (!Environment.isWebOS() || !WebOsLunaService.isAvailable()) {

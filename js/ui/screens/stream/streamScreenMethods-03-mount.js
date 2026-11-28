@@ -56,6 +56,7 @@ export function createStreamScreenMethods03() {
       // title again from Detail is a new stream search.
       const returningFromPlayer = Boolean(navigationContext?.isBackNavigation && navigationContext?.previousRoute === "player");
       this.autoResumeAttempted = returningFromPlayer;
+      this.nvReturningFromPlayer = returningFromPlayer;
       const playerSettings = PlayerSettingsStore.get();
       const reusableStream = playerSettings.streamReuseLastLinkEnabled
         ? StreamPreferencesStore.getValid(
@@ -122,6 +123,20 @@ export function createStreamScreenMethods03() {
             : {};
         this.streamSearchCompleted = Boolean(restored.streamSearchCompleted ?? !restored.loading);
         this.listScrollTop = Number(restored.listScrollTop || 0);
+        // lg-c1-tweaks: highlight the stream that was actually playing (the
+        // player may have fallen back or switched source), not just the tile
+        // that was focused when playback was started.
+        if (this.streams.length && typeof this.findLastUsedStreamIndex === "function") {
+          const visible = this.getFilteredStreams();
+          const playedIndex = this.findLastUsedStreamIndex(visible, { preferStored: true });
+          const restoredRow = Number(this.focusState?.row ?? this.focusState?.index ?? -1);
+          if (playedIndex >= 0 && (this.focusState?.zone !== "card" || playedIndex !== restoredRow)) {
+            this.focusState = { zone: "card", index: playedIndex, row: playedIndex, action: "play" };
+            // Let focus restoration scroll the played tile into view.
+            this.listScrollTop = 0;
+            this.streamVirtualFocusReset = true;
+          }
+        }
       }
 
       const showAddonLogo = StreamBadgeSettingsStore.snapshot().showAddonLogo === true;

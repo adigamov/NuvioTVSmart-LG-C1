@@ -99,7 +99,9 @@ export function createPlayerScreenMethods44() {
 
         if (isTx3gSubtitleTrack(track)) {
           this.embeddedTextSubtitleSupportNotice = "";
-          if (Environment.isTizen()) {
+          // lg-c1-tweaks: webOS now extracts MP4 timed text too (service
+          // tx3g fallback), so a successful window clears the unsupported mark.
+          if (Environment.isTizen() || Environment.isWebOS()) {
             track.supported = true;
             track.unsupportedReason = null;
           }
@@ -179,6 +181,9 @@ export function createPlayerScreenMethods44() {
         const shouldUseHtml =
           isTizenEmbeddedTextSubtitleFallbackTrack(track) ||
           (Environment.isWebOS() && this.subtitleRenderMode === "html") ||
+          // lg-c1-tweaks: the webOS native renderer does not draw MP4 timed
+          // text (tx3g/mov_text); always draw it in the HTML overlay.
+          (Environment.isWebOS() && (isTx3gSubtitleTrack(track) || String(windowData.codecId || "").toUpperCase() === "TX3G")) ||
           this.webOsEmbeddedTextSubtitleUsingHtml ||
           Boolean(windowData.hasAssOverrideTags) ||
           (isAssTrack && cues.length > 0);
@@ -290,7 +295,11 @@ export function createPlayerScreenMethods44() {
             details: error?.details || null,
             error: error?.message || String(error || "")
           });
-          if (isTx3gSubtitleTrack(track)) {
+          // lg-c1-tweaks: on webOS a network hiccup (rate limit, timeout,
+          // empty window) is retried, not treated as an unsupported track.
+          const errorText = `${error?.code || ""} ${error?.errorCode || ""} ${error?.message || ""}`;
+          const transientWebOsTx3gError = Environment.isWebOS() && /HTTP|429|503|TIMEOUT|timed out|RANGE|empty|superseded/i.test(errorText);
+          if (isTx3gSubtitleTrack(track) && !transientWebOsTx3gError) {
             this.markEmbeddedTextSubtitleUnsupported(track);
           }
           if (isTizenEmbeddedTextSubtitleFallbackTrack(track)) {

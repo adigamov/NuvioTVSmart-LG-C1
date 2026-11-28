@@ -20,8 +20,20 @@ export function createPlayerScreenMethods52() {
     normalizeSubtitleFontSize,
     normalizeSubtitleLanguageKey,
     subtitleLanguageLabel,
-    styleChipLabel
+    styleChipLabel,
+    getEmbeddedBitmapSubtitleFormat
   } = internals;
+
+  // lg-c1-tweaks: on webOS, image-based built-in tracks (PGS/VobSub/DVB) can be
+  // listed yet never draw. For automatic startup selection, rank them below
+  // text subtitles from addons; they stay selectable by hand in the menu.
+  const isWebOsBitmapInternalOption = (option) =>
+    Boolean(
+      Environment.isWebOS() &&
+      option?.sourceType === "internal" &&
+      typeof getEmbeddedBitmapSubtitleFormat === "function" &&
+      getEmbeddedBitmapSubtitleFormat(option?.entry?.track || option?.entry || {})
+    );
 
   return {
     applyStartupAudioFallback() {
@@ -67,9 +79,12 @@ export function createPlayerScreenMethods52() {
 
       const options = this.collectSubtitleOptionItems().filter((entry) => entry.languageKey !== SUBTITLE_LANGUAGE_OFF_KEY);
       const matchTarget = (entry, target) => this.matchesStartupSubtitleTarget(entry, target);
-      const findMatch = (target, { sourceType = null, forced = null } = {}) =>
+      const findMatch = (target, { sourceType = null, forced = null, bitmap = null } = {}) =>
         options.find((entry) => {
           if (sourceType && entry.sourceType !== sourceType) {
+            return false;
+          }
+          if (bitmap !== null && isWebOsBitmapInternalOption(entry) !== bitmap) {
             return false;
           }
           if (forced === true && !entry.isForced) {
@@ -99,10 +114,12 @@ export function createPlayerScreenMethods52() {
           continue;
         }
 
-        const internalMatch = findMatch(target, { sourceType: "internal", forced: false });
+        const internalMatch = findMatch(target, { sourceType: "internal", forced: false, bitmap: false });
         if (internalMatch) return internalMatch;
         const addonMatch = findMatch(target, { sourceType: "addon", forced: false });
         if (addonMatch) return addonMatch;
+        const bitmapInternalMatch = findMatch(target, { sourceType: "internal", forced: false, bitmap: true });
+        if (bitmapInternalMatch) return bitmapInternalMatch;
       }
 
       return null;
@@ -365,6 +382,19 @@ export function createPlayerScreenMethods52() {
 
       if (rememberedType === "INTERNAL") {
         const rememberedInternalMatch = this.findRememberedInternalSubtitleOption(rememberedSubtitle);
+        if (rememberedInternalMatch && isWebOsBitmapInternalOption(rememberedInternalMatch.option)) {
+          // Prefer an addon text subtitle in the same language over an image track.
+          const addonTextFallback = this.findRememberedAddonSubtitleOption(rememberedSubtitle);
+          if (addonTextFallback) {
+            const applied = this.applyStartupRememberedSubtitleOption(addonTextFallback);
+            this.startupSubtitlePreferenceApplied = applied;
+            return applied;
+          }
+          const addonDiscoveryPending = Boolean(this.subtitleLoading || (!this.subtitles?.length && this.trackDiscoveryInProgress));
+          if (addonDiscoveryPending) {
+            return false;
+          }
+        }
         if (rememberedInternalMatch) {
           if (builtInSubtitleDiscoveryPending && !rememberedInternalMatch.strict) {
             return false;

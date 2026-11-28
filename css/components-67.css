@@ -1,0 +1,333 @@
+/* lg-c1-tweaks: local customisations for an LG C1 (webOS 6, 1920x1080 canvas).
+   1. Details page content drawn at 70% so more fits on screen; the backdrop
+      stays full-bleed.
+   2. Stream picker: info column (logo, episode, air date, summary) on the left
+      over the backdrop, compact source list in a narrow column on the right,
+      each row split into a name column and a description column. */
+
+/* ---------- 1. Details page scale ---------- */
+
+#detail .series-detail-content {
+  zoom: 0.7;
+  /* Viewport units resolve before zoom on Chromium 79, so compensate. */
+  width: calc(100vw / 0.7) !important;
+  height: calc(100vh / 0.7) !important;
+}
+
+/* The hero is sized with 100vh, which shrinks again inside the zoomed layer;
+   size it from the (already compensated) scroll container instead. */
+#detail .series-detail-content #detailHeroSection {
+  height: 100% !important;
+}
+
+#detail .series-detail-content .detail-hero-section {
+  height: 100% !important;
+  min-height: 100% !important;
+}
+
+/* ---------- 2. Stream picker layout ---------- */
+
+.stream-route-shell.nv-split .stream-route-backdrop {
+  opacity: 0.62;
+  background-position: center top;
+}
+
+.stream-route-shell.nv-split.is-loading .stream-route-backdrop {
+  opacity: 0.7;
+}
+
+.stream-route-shell.nv-split .stream-route-left-gradient {
+  background: linear-gradient(
+    90deg,
+    rgba(10, 10, 10, 0.94) 0%,
+    rgba(10, 10, 10, 0.82) 28%,
+    rgba(10, 10, 10, 0.5) 48%,
+    rgba(10, 10, 10, 0.25) 62%,
+    rgba(10, 10, 10, 0.55) 100%
+  ) !important;
+}
+
+.stream-route-shell.nv-split .stream-route-right-gradient {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 10, 10, 0) 55%,
+    rgba(10, 10, 10, 0.6) 100%
+  ) !important;
+}
+
+/* Info column */
+.stream-route-shell.nv-split .stream-route-left {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1080px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 112px 72px 96px 112px;
+  padding-inline: 112px 72px;
+  box-sizing: border-box;
+}
+
+.stream-route-shell.nv-split .stream-route-left-inner {
+  width: 100%;
+  max-width: 860px;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.stream-route-shell.nv-split .stream-route-logo {
+  width: auto;
+  max-width: 520px;
+  height: 150px;
+  object-fit: contain;
+  object-position: left center;
+  margin-bottom: 32px;
+}
+
+.stream-route-shell.nv-split .stream-route-title {
+  margin: 0 0 24px;
+  font-size: 54px;
+  line-height: 1.1;
+}
+
+.stream-route-shell.nv-split .stream-route-episode-heading {
+  font-size: 30px;
+  line-height: 40px;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.stream-route-shell.nv-split .stream-route-episode-heading .stream-route-episode-code {
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-right: 14px;
+}
+
+.stream-route-shell.nv-split .stream-route-episode-heading .stream-route-subtitle {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: 0.2px;
+  font-weight: 600;
+}
+
+.stream-route-shell.nv-split .stream-route-detail-line,
+.stream-route-shell.nv-split .stream-route-detail-line.is-info {
+  margin-top: 10px;
+  font-size: 22px;
+  line-height: 32px;
+  letter-spacing: 0.3px;
+  color: var(--text-secondary);
+}
+
+.stream-route-shell.nv-split .stream-route-ratings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.stream-route-shell.nv-split .stream-route-ratings .detail-ratings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  margin: 0;
+}
+
+.stream-route-shell.nv-split .stream-route-ratings .detail-rating-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 21px;
+  line-height: 28px;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.stream-route-shell.nv-split .stream-route-ratings .detail-rating-item img {
+  height: 24px;
+  width: auto;
+  max-width: 64px;
+  object-fit: contain;
+}
+
+.stream-route-shell.nv-split .stream-route-rating-label {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.stream-route-shell.nv-split .stream-route-summary {
+  margin: 24px 0 0;
+  max-width: 820px;
+  font-size: 23px;
+  line-height: 35px;
+  letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.86);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+}
+
+/* Source column */
+.stream-route-shell.nv-split .stream-route-right {
+  position: absolute;
+  left: auto;
+  right: 56px;
+  top: 56px;
+  bottom: 56px;
+  width: 720px;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+.stream-route-shell.nv-split .stream-route-panel-shell {
+  border-radius: 18px;
+  background: rgba(16, 16, 16, 0.74) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.stream-route-shell.nv-split .stream-route-panel-header {
+  padding: 16px 16px 0;
+}
+
+.stream-route-shell.nv-split .stream-route-resume-label {
+  height: 44px;
+  flex: 0 0 44px;
+  margin: 0 0 10px 4px;
+  padding: 0 20px;
+  font-size: 19px;
+}
+
+.stream-route-shell.nv-split .stream-route-chip-wrap {
+  height: 64px;
+  flex: 0 0 64px;
+  margin-bottom: 0;
+}
+
+.stream-route-shell.nv-split .stream-route-chip-track {
+  gap: 12px;
+  padding: 6px 4px;
+}
+
+.stream-route-shell.nv-split .stream-route-chip {
+  min-height: 46px;
+  padding: 0 20px;
+  font-size: 19px;
+  line-height: 28px;
+}
+
+.stream-route-shell.nv-split .stream-route-chip-spinner {
+  width: 26px;
+  height: 26px;
+}
+
+/* .legacy-webos positions the list absolutely inside the panel; leave room
+   for the chip header. */
+.legacy-webos .stream-route-shell.nv-split .stream-route-panel-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+.legacy-webos .stream-route-shell.nv-split .stream-route-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.stream-route-shell.nv-split .stream-route-list {
+  padding: 12px 16px 48px;
+  scroll-padding-top: 6px;
+  scroll-padding-bottom: 6px;
+}
+
+.stream-route-shell.nv-split .stream-route-card-row {
+  gap: 0;
+  margin-bottom: 10px;
+  flex-direction: column;
+}
+
+.stream-route-shell.nv-split .stream-route-provider-label {
+  padding: 10px 0 6px 6px;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--text-tertiary);
+}
+
+.stream-route-shell.nv-split .stream-route-card,
+.legacy-webos .stream-route-shell.nv-split .stream-route-card {
+  padding: 16px 20px;
+  border-radius: 12px;
+  gap: 20px;
+  align-items: flex-start;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: none;
+}
+
+.stream-route-shell.nv-split .stream-route-card.focused,
+.legacy-webos .stream-route-shell.nv-split .stream-route-card.focused {
+  background: rgba(255, 255, 255, 0.17) !important;
+  border-color: transparent;
+  box-shadow: inset 0 0 0 3px var(--secondary-color);
+}
+
+.stream-route-shell.nv-split .stream-route-card-name {
+  flex: 0 0 168px;
+  width: 168px;
+  font-size: 21px;
+  line-height: 29px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--text-color);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.stream-route-shell.nv-split .stream-route-card-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.stream-route-shell.nv-split .stream-route-card-line {
+  margin-top: 0;
+  font-size: 18px;
+  line-height: 26px;
+  letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.stream-route-shell.nv-split .stream-route-card-badges:first-child {
+  margin: 0 0 10px;
+}
+
+.stream-route-shell.nv-split .stream-route-addon-badge {
+  width: 40px;
+  height: 40px;
+}
+
+.stream-route-shell.nv-split .stream-route-addon-badge span {
+  font-size: 22px;
+}
+
+.stream-route-shell.nv-split .stream-route-addon-name {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.stream-route-shell.nv-split .stream-route-skeleton-line {
+  height: 18px;
+}
+
+.stream-route-shell.nv-split .stream-route-empty {
+  min-height: 160px;
+  font-size: 19px;
+  line-height: 28px;
+}

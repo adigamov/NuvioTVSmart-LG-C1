@@ -11,3 +11,6 @@ services/**/runtime
 .claude
 .opencode
 .orchestration
+
+# lg-c1-tweaks: generated/vendored build of libbitsub
+vendor/

@@ -130,9 +130,9 @@ const WEBOS_NON_RESTORABLE_ROUTES = new Set([
   "addonOrder",
   "collections",
   "collectionEditor",
-  "detail",
-  "player",
-  "stream",
+  // lg-c1-tweaks: "detail", "stream" and "player" are restorable so returning
+  // from another input/app keeps the screen you were on (the player is saved
+  // with its current position, see app.js).
   "watchParty"
 ]);
 

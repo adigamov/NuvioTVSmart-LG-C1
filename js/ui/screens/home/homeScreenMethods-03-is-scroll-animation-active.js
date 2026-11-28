@@ -213,6 +213,7 @@ export function createHomeScreenMethods03() {
       // Camera moves snap only on constrained runtimes. Every Samsung set
       // carries legacy-tizen as a layout fallback, so that class must not
       // decide motion: a 2022+ Tizen tweens like webOS and Android TV (#1250).
+      if (Platform.isWebOS()) return false;
       return this.isPerformanceConstrained();
     },
     hasCollectionHomeRows() {
@@ -277,6 +278,10 @@ export function createHomeScreenMethods03() {
     },
     getScrollDuration(base) {
       const baseline = Number.isFinite(base) ? base : 150;
+      // lg-c1-tweaks: smooth focus scrolling on webOS.
+      if (Platform.isWebOS()) {
+        return Math.max(100, Math.round(baseline * 0.85));
+      }
       if (this.isLegacyTvRuntime()) {
         return 0;
       }
@@ -286,6 +291,7 @@ export function createHomeScreenMethods03() {
       return baseline + 40;
     },
     shouldUseImmediateHorizontalScrollForNode(node) {
+      if (Platform.isWebOS()) return false;
       return Boolean(node?.matches?.(".home-continue-card.focusable") && this.isPerformanceConstrained());
     },
     shouldDeferContinueWatchingFocusEffects(node, direction = null, inputMeta = null) {

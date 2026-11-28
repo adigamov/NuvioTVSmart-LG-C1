@@ -8,7 +8,8 @@ export function createMetaDetailsScreenMethods17() {
     DETAIL_SCROLL_STIFFNESS,
     DETAIL_SCROLL_DAMPING_RATIO,
     DETAIL_SCROLL_MAX_FRAME_SECONDS,
-    escapeSelectorValue
+    escapeSelectorValue,
+    Platform
   } = internals;
 
   return {
@@ -163,11 +164,15 @@ export function createMetaDetailsScreenMethods17() {
       }
 
       const prefersReducedMotion = globalThis?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-      const effectiveDuration = this.isLegacyTvRuntime()
-        ? 0
-        : this.isPerformanceConstrained()
-          ? Math.min(Number(duration || 150), 90)
-          : Number(duration || 150);
+      // lg-c1-tweaks: glide instead of snapping on webOS, even on legacy runtimes.
+      const smoothOnWebOs = Boolean(Platform?.isWebOS?.());
+      const effectiveDuration = smoothOnWebOs
+        ? Math.max(100, Math.round(Number(duration || 150) * 0.85))
+        : this.isLegacyTvRuntime()
+          ? 0
+          : this.isPerformanceConstrained()
+            ? Math.min(Number(duration || 150), 90)
+            : Number(duration || 150);
       if (prefersReducedMotion || effectiveDuration <= 0) {
         container[property] = nextValue;
         return;

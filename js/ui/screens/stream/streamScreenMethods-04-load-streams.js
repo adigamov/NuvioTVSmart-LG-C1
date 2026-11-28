@@ -22,10 +22,63 @@ export function createStreamScreenMethods04() {
     preloadMatchedStreamBadgeImages,
     sortStreamsByAddonOrder,
     TizenStreamingServerResolver,
-    DirectDebridResolver
+    DirectDebridResolver,
+    StreamPreferencesStore,
+    buildStreamResumeIdentity
   } = internals;
 
+  // lg-c1-tweaks: highlight the last-used stream even when the route did not
+  // carry preferredStreamId (Continue Watching, restored/failed playback).
+  // Stream ids can change between searches, so also match by identity/filename.
+  function findLastUsedStreamIndex(streams, params, { preferStored = false } = {}) {
+    const explicit = String(params?.preferredStreamId || "").trim();
+    const entry =
+      typeof StreamPreferencesStore?.getEntry === "function"
+        ? StreamPreferencesStore.getEntry(params?.itemId, params?.videoId || params?.itemId)
+        : null;
+    const stored = String(entry?.streamId || "").trim();
+    // Back from the player: the stream that actually played (saved by the
+    // player) wins over the id this route was originally opened with.
+    const ids = (preferStored ? [stored, explicit] : [explicit, stored]).filter(Boolean);
+    const identity = String(
+      (preferStored ? entry?.resumeIdentity || params?.resumeStreamIdentity : params?.resumeStreamIdentity || entry?.resumeIdentity) || ""
+    ).trim();
+    const filename = String(entry?.filename || "")
+      .trim()
+      .toLowerCase();
+    for (const id of ids) {
+      const index = streams.findIndex((s) => String(s?.id || "") === id);
+      if (index >= 0) return index;
+    }
+    if (identity && typeof buildStreamResumeIdentity === "function") {
+      const index = streams.findIndex((s) => {
+        try {
+          return buildStreamResumeIdentity(s) === identity || streamMergeKey(s) === identity;
+        } catch (_) {
+          return false;
+        }
+      });
+      if (index >= 0) return index;
+    }
+    if (filename) {
+      const index = streams.findIndex((s) =>
+        [s?.behaviorHints?.filename, s?.filename, s?.raw?.behaviorHints?.filename]
+          .map((v) =>
+            String(v || "")
+              .trim()
+              .toLowerCase()
+          )
+          .includes(filename)
+      );
+      if (index >= 0) return index;
+    }
+    return -1;
+  }
+
   return {
+    findLastUsedStreamIndex(streams, options = {}) {
+      return findLastUsedStreamIndex(streams, this.params, options);
+    },
     async loadStreams({ preserveResults = false, forceRefresh = false } = {}) {
       this.streamLoadAbortController?.abort?.();
       const loadAbortController = typeof AbortController === "function" ? new AbortController() : null;
@@ -292,12 +345,11 @@ export function createStreamScreenMethods04() {
           const visibleStreams = this.getFilteredStreams();
           const maxCardIndex = Math.max(0, visibleStreams.length - 1);
           let initialIndex = clamp(Number(this.focusState?.row ?? this.focusState?.index ?? 0), 0, maxCardIndex);
-          const preferred = String(this.params?.preferredStreamId || "").trim();
-          if (preferred) {
-            const prefIdx = visibleStreams.findIndex((s) => String(s?.id || "") === preferred);
-            if (prefIdx >= 0) {
-              initialIndex = prefIdx;
-            }
+          const prefIdx = findLastUsedStreamIndex(visibleStreams, this.params, {
+            preferStored: Boolean(this.nvReturningFromPlayer)
+          });
+          if (prefIdx >= 0) {
+            initialIndex = prefIdx;
           }
           const rowIndex = clamp(initialIndex, 0, this.streams.length - 1);
           this.focusState = {

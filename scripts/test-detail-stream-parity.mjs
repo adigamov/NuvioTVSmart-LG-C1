@@ -358,8 +358,11 @@ for (const placement of ["TOP", "BOTTOM"]) {
   });
   assert.ok(html.includes("&lt;Provider>"));
   assert.ok(html.includes('data-stream-key="0"'), "the first card must keep its zero key");
+  // lg-c1-tweaks: the stream name moved into its own left column, so badge
+  // placement is checked against the description lines in the copy column.
+  assert.ok(html.includes('class="stream-route-card-name"'), "cards render the name column");
   assert.equal(
-    html.indexOf("TEST-BADGES") < html.indexOf('class="stream-route-card-heading"'),
+    html.indexOf("TEST-BADGES") < html.indexOf('class="stream-route-card-line'),
     placement === "TOP"
   );
 }
